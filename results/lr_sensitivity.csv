@@ -1,0 +1,7 @@
+arm,lr,pr_auc,best_epoch,updates,seconds
+T1_frozen_encoder,0.001,0.6917,57,3933,0.924
+T1_frozen_encoder,0.003,0.6917,20,1824,0.425
+T1_frozen_encoder,0.01,0.6917,16,1596,0.352
+T3_finetune_all,0.0001,0.6915,63,4275,0.99
+T3_finetune_all,0.0003,0.6907,20,1824,0.397
+T3_finetune_all,0.001,0.6895,10,1254,0.268

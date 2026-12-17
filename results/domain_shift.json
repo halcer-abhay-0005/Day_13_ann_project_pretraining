@@ -1,0 +1,121 @@
+{
+  "rows": [
+    {
+      "domain": "source",
+      "rows": 30000,
+      "label_rate": 0.2141,
+      "target_label_rate": 0.1977,
+      "domain_classifier_auc": 0.5343,
+      "coef_cosine_vs_target": 0.9618,
+      "coef_correlation_vs_target": 0.9617,
+      "largest_standardised_mean_differences": [
+        {
+          "feature": "category=account",
+          "smd": -0.099
+        },
+        {
+          "feature": "category=shipping",
+          "smd": 0.074
+        },
+        {
+          "feature": "customer_tier=free",
+          "smd": 0.06
+        },
+        {
+          "feature": "customer_tenure_months",
+          "smd": 0.05
+        },
+        {
+          "feature": "channel=chat",
+          "smd": -0.049
+        }
+      ]
+    },
+    {
+      "domain": "shifted",
+      "rows": 8000,
+      "label_rate": 0.192,
+      "target_label_rate": 0.1977,
+      "domain_classifier_auc": 0.5078,
+      "coef_cosine_vs_target": -0.9338,
+      "coef_correlation_vs_target": -0.9343,
+      "largest_standardised_mean_differences": [
+        {
+          "feature": "channel=email",
+          "smd": -0.058
+        },
+        {
+          "feature": "channel=chat",
+          "smd": 0.04
+        },
+        {
+          "feature": "priority=medium",
+          "smd": 0.032
+        },
+        {
+          "feature": "category=billing",
+          "smd": 0.032
+        },
+        {
+          "feature": "channel=phone",
+          "smd": 0.03
+        }
+      ]
+    }
+  ],
+  "details": {
+    "source": {
+      "domain_classifier_auc": 0.5343,
+      "top_smd": [
+        {
+          "feature": "category=account",
+          "smd": -0.099
+        },
+        {
+          "feature": "category=shipping",
+          "smd": 0.074
+        },
+        {
+          "feature": "customer_tier=free",
+          "smd": 0.06
+        },
+        {
+          "feature": "customer_tenure_months",
+          "smd": 0.05
+        },
+        {
+          "feature": "channel=chat",
+          "smd": -0.049
+        }
+      ],
+      "coef_cosine": 0.9618
+    },
+    "shifted": {
+      "domain_classifier_auc": 0.5078,
+      "top_smd": [
+        {
+          "feature": "channel=email",
+          "smd": -0.058
+        },
+        {
+          "feature": "channel=chat",
+          "smd": 0.04
+        },
+        {
+          "feature": "priority=medium",
+          "smd": 0.032
+        },
+        {
+          "feature": "category=billing",
+          "smd": 0.032
+        },
+        {
+          "feature": "channel=phone",
+          "smd": 0.03
+        }
+      ],
+      "coef_cosine": -0.9338
+    }
+  },
+  "note": "AUC measures covariate shift only. The shifted domain is built to share the target's input distribution and base rate, so its AUC should sit near 0.5 while its coefficient cosine should sit near -1. That is why a covariate-shift check alone is not a transfer risk assessment."
+}

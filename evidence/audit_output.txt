@@ -1,0 +1,12 @@
+PASS  target file matches Day 12
+PASS  generator reproduces the frozen file's content
+PASS  chronological development/test split
+PASS  three expanding chronological folds
+PASS  post-outcome columns excluded from the input
+PASS  leakage probe inflates the score (so the exclusion matters)
+PASS  preprocessing is fitted on training rows only and transform is pure
+PASS  hand-written metrics agree with scikit-learn
+PASS  Day 12 anchor reproduces its recorded fold scores
+PASS  same seed is identical and the checkpoint round-trips exactly
+
+10/10 checks passed

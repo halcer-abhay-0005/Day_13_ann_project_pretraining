@@ -1,0 +1,72 @@
+Day 13 transfer-learning run | 2026-12-17T12:29:31+00:00
+python 3.15.2 | numpy 2.5.5 | pandas 3.1.2 | sklearn 1.10.0
+target 62968dc22201 (6000 rows) | source 376c80262f12 (30000) | shifted 19ddae897afa (8000)
+audit: 10/10 checks passed
+source desk: {'rows': 30000, 'breach_rate': 0.2141, 'on_time': 23578, 'breached': 6422, 'start': '2025-06-02', 'end': '2026-08-06'}
+shifted desk: {'rows': 8000, 'breach_rate': 0.192, 'on_time': 6464, 'breached': 1536, 'start': '2025-08-01', 'end': '2026-05-28'}
+pretrained supervised in   7.4s | source metrics {'pr_auc': 0.7084, 'roc_auc': 0.8884, 'log_loss': 0.3187, 'brier': 0.098, 'precision': 0.7532, 'recall': 0.4917, 'f1': 0.595, 'accuracy': 0.8657, 'threshold': 0.5, 'tp': 296, 'fp': 97, 'fn': 306, 'tn': 2301}
+pretrained masked     in   7.0s | source metrics {'reconstruction_mse': 0.034951}
+pretrained shifted    in   1.8s | source metrics {'pr_auc': 0.5109, 'roc_auc': 0.8438, 'log_loss': 0.3584, 'brier': 0.1156, 'precision': 0.6098, 'recall': 0.3333, 'f1': 0.431, 'accuracy': 0.835, 'threshold': 0.5, 'tp': 50, 'fp': 32, 'fn': 100, 'tn': 618}
+checkpoint reload: {'checkpoint': 'results/checkpoints/supervised.npz', 'keys': ['W1', 'W2', 'b1', 'b2'], 'scaler_columns': 23, 'meta_objective': 'supervised binary cross-entropy on source labels', 'requires_training_code': False}
+domain shift source  : lab 0.214 vs 0.198 | domain AUC 0.534 | coef cosine +0.962
+domain shift shifted : lab 0.192 vs 0.198 | domain AUC 0.508 | coef cosine -0.934
+S0_scratch                   0.6737 +/-0.0460 (seed sd 0.0080)  16.4s
+S0t_scratch_target_scaler    0.6750 +/-0.0471 (seed sd 0.0071)  16.7s
+T1_frozen_encoder            0.7140 +/-0.0205 (seed sd 0.0001)  12.5s
+T2_unfreeze_last_block       0.7166 +/-0.0247 (seed sd 0.0005)  16.0s
+T3_finetune_all              0.6950 +/-0.0328 (seed sd 0.0052)  11.2s
+T4_ssl_finetune_all          0.6310 +/-0.0419 (seed sd 0.0011)   9.9s
+N1_shifted_finetune_all      0.6666 +/-0.0451 (seed sd 0.0025)   9.8s
+N2_shifted_frozen_encoder    0.6343 +/-0.0447 (seed sd 0.0002)  10.3s
+
+choice: T2_unfreeze_last_block (highest seed-averaged dev PR-AUC among arms that passed the rule)
+
+data efficiency (fold 2, mean of 3 seeds):
+arm      N1_shifted_finetune_all  N2_shifted_frozen_encoder  S0_scratch  T1_frozen_encoder  T2_unfreeze_last_block  T3_finetune_all  T4_ssl_finetune_all
+n_train                                                                                                                                                 
+120                       0.3663                     0.2133      0.4601             0.6914                  0.6790           0.6122               0.4490
+250                       0.5172                     0.5381      0.5098             0.6918                  0.6767           0.6328               0.5341
+500                       0.5843                     0.5898      0.5655             0.6917                  0.6839           0.6388               0.5794
+1000                      0.6239                     0.5916      0.6038             0.6918                  0.6955           0.6695               0.6093
+2000                      0.6508                     0.5942      0.6380             0.6918                  0.6971           0.6756               0.6177
+3600                      0.6706                     0.5956      0.6715             0.6918                  0.6985           0.6864               0.6219
+
+small-data check at 500 rows, three folds:
+   S0_scratch  T1_frozen_encoder  T2_unfreeze_last_block  T3_finetune_all  T4_ssl_finetune_all  N1_shifted_finetune_all  N2_shifted_frozen_encoder
+0      0.5650             0.7177                  0.6979           0.6330               0.5699                   0.5665                     0.6196
+1      0.6642             0.7323                  0.7376           0.7007               0.6627                   0.6682                     0.6788
+2      0.5655             0.6917                  0.6839           0.6388               0.5794                   0.5843                     0.5898
+
+compute curve (fold 2):
+arm     N1_shifted_finetune_all  N2_shifted_frozen_encoder  S0_scratch  T1_frozen_encoder  T2_unfreeze_last_block  T3_finetune_all  T4_ssl_finetune_all
+budget                                                                                                                                                 
+50                       0.1363                     0.1119      0.4842             0.6911                  0.6825           0.6677               0.3263
+100                      0.3718                     0.2549      0.5691             0.6916                  0.6894           0.6691               0.4772
+200                      0.5522                     0.5530      0.6032             0.6919                  0.6927           0.6709               0.5889
+400                      0.6207                     0.5891      0.6232             0.6918                  0.6955           0.6734               0.6179
+800                      0.6350                     0.5905      0.6395             0.6918                  0.6968           0.6795               0.6212
+1600                     0.6465                     0.5927      0.6581             0.6918                  0.6977           0.6854               0.6210
+
+learning-rate sensitivity (fold 2, seed 42):
+              arm     lr  pr_auc  best_epoch  updates  seconds
+T1_frozen_encoder 0.0010  0.6917          57     3933    0.924
+T1_frozen_encoder 0.0030  0.6917          20     1824    0.425
+T1_frozen_encoder 0.0100  0.6917          16     1596    0.352
+  T3_finetune_all 0.0001  0.6915          63     4275    0.990
+  T3_finetune_all 0.0003  0.6907          20     1824    0.397
+  T3_finetune_all 0.0010  0.6895          10     1254    0.268
+
+final confirmation on the sealed block:
+{
+  "selected_arm": "T2_unfreeze_last_block",
+  "ap_difference_vs_scratch": {
+    "observed": 0.016,
+    "ci95_low": -0.0057,
+    "ci95_high": 0.0378,
+    "share_below_zero": 0.072,
+    "reps": 2000,
+    "seed": 2026
+  }
+}
+
+wrote results/ in 238.1s

@@ -1,0 +1,235 @@
+{
+  "passed": true,
+  "n_checks": 10,
+  "n_passed": 10,
+  "checks": [
+    {
+      "check": "target file matches Day 12",
+      "passed": true,
+      "sha256": "62968dc22201fe2a39032c36013b89dd58e6b93a1712a65cb87ad476033eb74d",
+      "expected_sha256": "62968dc22201fe2a39032c36013b89dd58e6b93a1712a65cb87ad476033eb74d",
+      "rows": 6000,
+      "describe": {
+        "rows": 6000,
+        "breach_rate": 0.1933,
+        "on_time": 4840,
+        "breached": 1160,
+        "start": "2026-01-05",
+        "end": "2026-12-01"
+      },
+      "note": "byte hash, not a row count: a regenerated file with the same shape would still fail this check"
+    },
+    {
+      "check": "generator reproduces the frozen file's content",
+      "passed": true,
+      "same_shape": true,
+      "same_content_excluding_ticket_id": true,
+      "same_labels": true,
+      "ticket_id_differences": 8,
+      "note": "frozen CSV + sha256 is the contract; the generator is content-identical but not byte-identical because of timestamp ties"
+    },
+    {
+      "check": "chronological development/test split",
+      "passed": true,
+      "dev_rows": 4800,
+      "test_rows": 1200,
+      "dev_end": "2026-09-27 12:21:00",
+      "test_start": "2026-09-27 13:02:00",
+      "chronological": true,
+      "disjoint_ids": true,
+      "test_breach_rate": 0.1758,
+      "dev_breach_rate": 0.1977
+    },
+    {
+      "check": "three expanding chronological folds",
+      "passed": true,
+      "folds": [
+        {
+          "fold": 0,
+          "n_train": 1200,
+          "n_val": 1200,
+          "train_rows": [
+            0,
+            1199
+          ],
+          "val_rows": [
+            1200,
+            2399
+          ],
+          "val_start": "2026-03-13 12:58:00",
+          "val_end": "2026-05-20 06:08:00"
+        },
+        {
+          "fold": 1,
+          "n_train": 2400,
+          "n_val": 1200,
+          "train_rows": [
+            0,
+            2399
+          ],
+          "val_rows": [
+            2400,
+            3599
+          ],
+          "val_start": "2026-05-20 07:41:00",
+          "val_end": "2026-07-26 03:17:00"
+        },
+        {
+          "fold": 2,
+          "n_train": 3600,
+          "n_val": 1200,
+          "train_rows": [
+            0,
+            3599
+          ],
+          "val_rows": [
+            3600,
+            4799
+          ],
+          "val_start": "2026-07-26 03:35:00",
+          "val_end": "2026-09-27 12:21:00"
+        }
+      ],
+      "expected_train_sizes": [
+        1200,
+        2400,
+        3600
+      ]
+    },
+    {
+      "check": "post-outcome columns excluded from the input",
+      "passed": true,
+      "features": [
+        "agent_experience_months",
+        "agent_open_tickets",
+        "past_contacts_30d",
+        "message_words",
+        "attachments",
+        "hour_of_day",
+        "customer_tenure_months",
+        "csat_last_90d",
+        "priority",
+        "channel",
+        "category",
+        "customer_tier"
+      ],
+      "leaky": [
+        "first_response_minutes",
+        "resolution_hours"
+      ],
+      "overlap": []
+    },
+    {
+      "check": "leakage probe inflates the score (so the exclusion matters)",
+      "passed": true,
+      "honest_pr_auc_mean": 0.629,
+      "leaky_pr_auc_mean": 0.9842,
+      "honest_folds": [
+        0.5946,
+        0.6748,
+        0.6176
+      ],
+      "leaky_folds": [
+        0.9839,
+        0.9803,
+        0.9884
+      ],
+      "inflation_mean": 0.3551,
+      "columns_added": [
+        "first_response_minutes",
+        "resolution_hours"
+      ],
+      "note": "the probe is a diagnostic, not a model candidate"
+    },
+    {
+      "check": "preprocessing is fitted on training rows only and transform is pure",
+      "passed": true,
+      "row_unchanged_when_later_rows_perturbed": true,
+      "transform_deterministic": true,
+      "refit_on_more_rows_changes_statistics": true,
+      "n_train": 2400,
+      "n_val": 1200
+    },
+    {
+      "check": "hand-written metrics agree with scikit-learn",
+      "passed": true,
+      "pr_auc": 0.5431,
+      "roc_auc": 0.5208,
+      "log_loss": 0.9268
+    },
+    {
+      "check": "Day 12 anchor reproduces its recorded fold scores",
+      "passed": true,
+      "config": {
+        "hidden": [
+          64,
+          32
+        ],
+        "optimizer": "adam",
+        "lr": 0.001,
+        "batch_size": 128,
+        "epochs": 120,
+        "l2": 0.01,
+        "keep_prob": 1.0,
+        "shuffle": true,
+        "patience": 12,
+        "min_delta": 1e-05,
+        "early_stopping": true,
+        "seed": 42
+      },
+      "expected_folds": [
+        0.6285,
+        0.7159,
+        0.6645
+      ],
+      "observed_folds": [
+        0.6285,
+        0.7159,
+        0.6645
+      ],
+      "expected_mean": 0.6696,
+      "observed_mean": 0.6696,
+      "observed_std": 0.0439,
+      "per_fold": [
+        {
+          "fold": 0,
+          "pr_auc": 0.6285,
+          "best_epoch": 99,
+          "updates": 1110,
+          "seconds": 0.432
+        },
+        {
+          "fold": 1,
+          "pr_auc": 0.7159,
+          "best_epoch": 83,
+          "updates": 1805,
+          "seconds": 0.615
+        },
+        {
+          "fold": 2,
+          "pr_auc": 0.6645,
+          "best_epoch": 61,
+          "updates": 2117,
+          "seconds": 0.651
+        }
+      ]
+    },
+    {
+      "check": "same seed is identical and the checkpoint round-trips exactly",
+      "passed": true,
+      "parameters_identical": true,
+      "max_probability_difference": 0.0,
+      "checkpoint_roundtrip_difference": 0.0,
+      "best_epochs": [
+        20,
+        20
+      ],
+      "updates": [
+        580,
+        580
+      ]
+    }
+  ],
+  "environment_note": "run inside the Day 13 virtualenv; versions in results.json",
+  "reference": "Day 12 results/results.json and Day 11 results/results.json"
+}
