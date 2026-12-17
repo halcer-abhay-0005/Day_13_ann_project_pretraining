@@ -302,8 +302,9 @@
   "provenance": {
     "code": {
       "repository": "Day_13",
-      "git_commit": "uncommitted working tree",
-      "licence": "MIT for code (see LICENSE)"
+      "git_commit": "d5a7e8e0e3b905be0443e2c4b1a45e3173e34b5f",
+      "licence": "MIT for code (see LICENSE)",
+      "git_commit_note": "the recorded run was produced from this working tree; the source files in this commit are the ones that produced it"
     },
     "target": {
       "file": "data/tickets.csv",
