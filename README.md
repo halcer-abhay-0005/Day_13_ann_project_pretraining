@@ -332,8 +332,9 @@ test look; a quieter run took 135 s).
 - **LR sensitivity** rules out the cheapest tuning explanation: the frozen arm scores
   **0.6917 at 1e-3, 3e-3 and 1e-2** (identical to four decimals), and full fine-tuning
   scores 0.6915 / 0.6907 / 0.6895 at 1e-4 / 3e-4 / 1e-3. The learning-rate choice is not
-  the result, and `T2`'s advantage over `T3` is not a learning-rate effect: `T3` at 1e-3
-  scores 0.6895 on that fold, still below `T2`'s 0.6987.
+  the result, and `T2`'s advantage over `T3` is not a learning-rate effect: `T3`'s best
+  sweep point (0.6915 at 1e-4) is still below `T2`'s 0.6987. `T2` itself was not swept,
+  but it uses the same 1e-3 as scratch, so the headline comparison is LR-matched.
 - **Environment and hashes** are in `results/results.json`: Python 3.15.2, numpy 2.5.5,
   pandas 3.1.2, sklearn 1.10.0, matplotlib 3.11.2, macOS arm64, plus all data hashes and
   fold boundaries.
