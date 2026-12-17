@@ -1,4 +1,11 @@
-# Day 13 daily report
+# Day 13 daily report - ann project pretraining transfer learning
+
+- **Developer:** Abhay Gour
+- **Assignment:** Day 13 daily report - ann project pretraining transfer learning
+- **Date:** 2026-12-17
+- **Repository URL:** 
+- **Latest commit hash:** 
+- **Pull Request:** N/A — no pull request created
 
 **Topics learned**
 
