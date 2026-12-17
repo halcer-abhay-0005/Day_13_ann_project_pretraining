@@ -3,8 +3,8 @@
 - **Developer:** Abhay Gour
 - **Assignment:** Day 13 daily report - ann project pretraining transfer learning
 - **Date:** 2026-12-17
-- **Repository URL:** 
-- **Latest commit hash:** 
+- **Repository URL:** https://github.com/halcer-abhay-0005/Day_13_ann_project_pretraining.git
+- **Latest commit hash:** `4db4f7d`
 - **Pull Request:** N/A — no pull request created
 
 **Topics learned**
