@@ -321,7 +321,6 @@ to record the model name and version, its licence, the training-data terms, and 
 intended use is inside the card's permitted uses — before training, not after.
 
 **4. What evidence is needed before claiming transfer learning improved results?**
-
 A fair comparison and an honest error bar. Concretely: identical folds and split; identical
 preprocessing, or a control showing preprocessing is not the cause; the same training
 budget and early-stopping rule; multiple seeds averaged inside each fold; paired deltas
@@ -334,3 +333,35 @@ folds, and the test block did not confirm it at this sample size", not "transfer
 improved the model by 4 points". The `S0t` control (+0.0013) and the LR sensitivity (T1
 identical at 1e-3, 3e-3 and 1e-2) are part of the evidence too: they rule out the two
 cheapest alternative explanations.
+
+**5. What target does the masked autoencoder reconstruct?**
+
+The **unmasked** source row. Hide 15% of the standardised features (set them to zero, which
+is the column mean), encode what is left through 23→64→32, and decode back to all 23
+columns. The loss is the mean squared error between the reconstruction and the true row, so
+the gradient exists in exactly the cells that were hidden — those are the only cells the
+network cannot copy. Early stopping watches the hidden-cell error, not the full-row error,
+because a decoder that copies its visible input already makes the full-row number small
+without predicting anything.
+
+This is the mistake the first submission made, and it is worth being able to describe
+precisely. The code passed the true row's mask to the loss, so the target had zeros where
+the features were hidden. The gradient check still passed, because the derivative matched
+the loss as written; the loss itself was the wrong objective. The numbers show it: the
+broken version reported reconstruction MSE **0.035**, and the corrected one reports **0.654**
+on the hidden cells. 0.035 was the error against a row of zeros — a decoder that outputs the
+visible input gets it almost for free. 0.654 is the honest figure, against a 1.0 baseline for
+predicting the column mean, and it explains why the downstream arm is only 0.026 behind
+scratch instead of 0.043.
+
+**6. Why was `T1` rejected when 8 of its 9 runs were positive?**
+
+Because the pre-registered rule asks for the mean paired gain to exceed the spread of the
+three fold deltas, not just to be positive. `T1`'s gains were **+0.0889, +0.0115, +0.0203**
+— mean **+0.0402**, standard deviation **0.0424**. The mean is smaller than the spread, so
+the rule fails, even though the sign is consistent and the ninth run is a -0.0001 tie in all
+but name. The gain is largest exactly where data is scarcest, which is a real and
+interesting pattern, but "inconsistent in size" is what the rule was written to catch, and
+reclassifying the arm after seeing the result would make the rule worthless. `T1` is reported
+as rejected, with the descriptive 8/9 stated next to it, and the rule's weakness for
+heteroscedastic gains is listed as next work rather than quietly fixed mid-experiment.

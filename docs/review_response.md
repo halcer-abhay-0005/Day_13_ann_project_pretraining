@@ -32,6 +32,12 @@ to improve:
 0.654 is the number the review predicted from its independent reimplementation (0.65); the
 old 0.035 was the error against a row of zeros in the hidden cells.
 
+The rerun gives T4 = 0.6477 against the reviewer's 0.6488 for the same correction. The
+residual 0.0011 is the early-stopping criterion: this implementation stops on hidden-cell
+MSE, and the review's reimplementation kept the original full-row criterion. It is well
+inside the arm's seed sd (0.0028), so it is not a discrepancy to chase, but it is the
+reason the two numbers are not identical.
+
 **Acceptance conditions:**
 
 - Reviewer test `test_masked_objective_targets_the_unmasked_row`: the developer guard is
