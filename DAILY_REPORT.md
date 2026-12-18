@@ -47,19 +47,19 @@ a model card and provenance chain need to contain before a model can leave a not
 - `src/experiment.py` — eight arms, three folds, three seeds, data-efficiency and
   compute-efficiency curves, three-fold small-data check, domain-shift report, paired
   bootstrap.
-- `src/run_transfer.py` — one command; 238.1 s in the recorded run (135 s on a quiet machine); writes all tables, figures, checkpoints and
+- `src/run_transfer.py` — one command; 288.0 s in the recorded run (135 s on a quiet machine); writes all tables, figures, checkpoints and
   `results/results.json`.
-- `src/viz.py` — seven figures; `tests/test_transfer.py` — 31 tests.
+- `src/viz.py` — seven figures; `tests/test_transfer.py` — 38 tests.
 - Documentation: README technical report, pre-registered experiment plan with deviations,
   study notes with viva answers, audit report, model card.
 
 **Tests/experiment results**
 
-- `pytest -q`: **31 passed** in ~9 s (recorded in `evidence/test_output.txt`).
+- `pytest -q`: **38 passed** in ~17 s (recorded in `evidence/test_output.txt`).
 - Audit: **10/10** checks passed. Leakage probe 0.6290 → 0.9842 with the two post-outcome
   columns. Anchor exact.
 - Full-data dev PR-AUC (3 folds × 3 seeds): scratch **0.6737**, frozen encoder **0.7140**,
-  partial fine-tune **0.7166** (selected), full fine-tune **0.6950**, SSL **0.6310**,
+  partial fine-tune **0.7166** (selected), full fine-tune **0.6950**, SSL **0.6477**,
   inverted fine-tune **0.6666**, inverted frozen **0.6343**.
 - Selected arm versus scratch: **+0.0428 ±0.0301**, 3/3 folds, rule passed.
 - Data efficiency at 120 rows: frozen **0.6914** vs scratch **0.4601**. At 3,600 rows:
@@ -83,6 +83,25 @@ backward pass. Root cause: testing a piecewise-linear network at a non-different
 Fix: run the check on a batch with positive inputs and positive weights so every unit is
 away from the kink; the error drops to ~1e-8. I kept the kink caveat in the test docstring
 rather than hiding it, because the next person will hit it too.
+
+**Correction after code review (B1)**
+
+The review found a worse bug of the same family: the masked autoencoder's loss compared the
+reconstruction with the **masked** input, so the target had zeros in the hidden cells. The
+gradient check passed because the gradient matched the loss as written — the error was in
+the definition of the objective, not the derivative. The cheapest solution to "reproduce
+this row with zeros in it" is to copy the visible input, so the encoder never learned to
+predict a hidden value, and the reported validation MSE of 0.035 was measuring that copy.
+
+Root cause: `ae_backward` read `cache["X"]`, which is the masked batch, and no caller passed
+the unmasked row. Fix: `ae_backward`, `ae_loss` and `ae_gradient_check` now take an explicit
+`target` and reject a shape mismatch; `masked_pretrain` passes the unmasked batch, early
+stops on hidden-cell MSE, and reports hidden-cell and full-row error separately. New tests
+pin the gradient to `mean((rec(X_masked) - X)^2)` and assert that the masked-input target is
+a different objective. The corrected run gives hidden-cell MSE 0.654 (not 0.035) and T4 =
+0.6477, -0.0260 against scratch — the direction survives, the size and the explanation
+change. The lesson I am taking: a passing gradient check says the derivative matches the
+loss, never that the loss is the right one.
 
 **One design decision and why**
 

@@ -41,18 +41,27 @@ class TabularPreprocessor:
         return self
 
     def _raw(self, frame: pd.DataFrame) -> np.ndarray:
-        num = np.column_stack(
-            [frame[col].astype(float).fillna(self.medians_[col]).to_numpy()
-             for col in self.numeric]
-        )
-        cat = np.column_stack(
-            [
-                (frame[col] == level).to_numpy(dtype=float)
-                for col in self.categorical
-                for level in self.levels_[col]
-            ]
-        )
-        return np.hstack([num, cat])
+        parts = []
+        if self.numeric:
+            parts.append(np.column_stack(
+                [frame[col].astype(float).fillna(self.medians_[col]).to_numpy()
+                 for col in self.numeric]
+            ))
+        if self.categorical:
+            levels = [(col, level) for col in self.categorical
+                      for level in self.levels_[col]]
+            if levels:
+                parts.append(np.column_stack(
+                    [(frame[col] == level).to_numpy(dtype=float) for col, level in levels]
+                ))
+        if not parts:
+            # A preprocessor with no numeric columns and no observed category levels has
+            # no input contract. Say so, instead of letting np.column_stack raise a
+            # shape error from inside a list comprehension.
+            raise ValueError(
+                "preprocessor has no columns: both the numeric and categorical groups "
+                "are empty (or the categorical columns had no observed levels)")
+        return np.hstack(parts)
 
     def transform(self, frame: pd.DataFrame) -> np.ndarray:
         if self.mean_ is None:

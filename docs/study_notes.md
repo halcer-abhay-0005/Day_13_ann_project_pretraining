@@ -111,10 +111,14 @@ rate and class balance. In this repo `encoder_to_classifier` does exactly that: 
 **What I actually ran.**
 
 - Supervised on 27,000 source rows, validated on 3,000: source PR-AUC **0.7084**, 38
-  epochs, best epoch 30, 4,028 updates, about 1.8 s on this laptop.
-- Masked reconstruction on the same 27,000 rows, no labels: validation MSE fell from
-  **0.651 to 0.035** over 60 epochs, about 2.1 s. The 60th epoch was still the best, so the
-  objective had not fully converged; that is recorded as a limitation, not hidden.
+  epochs, best epoch 30, 4,028 updates, about 3.7 s on this laptop.
+- Masked reconstruction on the same 27,000 rows, no labels. The decoder reconstructs the
+  **unmasked** row, and the number worth quoting is the error on the cells that were
+  hidden: **1.063 → 0.654** over 60 epochs, about 5.8 s. The full-row figure fell 0.780 →
+  0.143 over the same run, but that is mostly the decoder copying the visible features —
+  which is exactly the mistake the first version of this code made. The 60th epoch was
+  still the best, so the objective had not fully converged; that is recorded as a
+  limitation, not hidden.
 - A deliberately inverted desk for the stress test: source PR-AUC 0.5109 on its own labels,
   which is what you would expect from a model that learned the inverse concept.
 
@@ -263,6 +267,8 @@ that matches mine? "It was free to download" is not an answer to any of those.
   ~0.01 are not resolved by this design.
 - The masked autoencoder had not converged at its 60-epoch cap. Its downstream result is a
   lower bound on what that objective could do, not a definitive verdict on self-supervision.
+  Its hidden-cell reconstruction MSE of 0.654 against a 1.0 mean-predictor baseline says
+  the learned representation is thin, which is the honest reading of the -0.026 result.
 - The source domain was built by me to be related. A real source domain may be more or less
   similar, and the transfer gain would move accordingly.
 - Frozen preprocessing is part of the pretrained artefact. That is deliberate, and the

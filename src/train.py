@@ -50,8 +50,29 @@ class MLPClassifier:
         if isinstance(self.config["hidden"], int):
             self.config["hidden"] = (self.config["hidden"],)
 
+    def _validate_config(self) -> None:
+        """Reject knobs that would train silently wrong rather than fail loudly.
+
+        A negative learning rate ascends the gradient, a zero one freezes the model, and
+        `keep_prob` outside (0, 1] makes dropout either a no-op or a mask that zeroes
+        everything. None of those raise on their own; they just produce a bad model.
+        """
+        lr = self.config["lr"]
+        if not np.isfinite(lr) or lr <= 0:
+            raise ValueError(f"lr must be a positive finite number, got {lr!r}")
+        keep = self.config["keep_prob"]
+        if not 0.0 < keep <= 1.0:
+            raise ValueError(f"keep_prob must be in (0, 1], got {keep!r}")
+        if self.config["batch_size"] < 1:
+            raise ValueError(f"batch_size must be >= 1, got {self.config['batch_size']!r}")
+        if self.config["epochs"] < 1:
+            raise ValueError(f"epochs must be >= 1, got {self.config['epochs']!r}")
+        if self.config["l2"] < 0:
+            raise ValueError(f"l2 must be >= 0, got {self.config['l2']!r}")
+
     def fit(self, X, y, X_val=None, y_val=None, verbose: bool = False,
             init: dict | None = None, trainable: list[str] | None = None):
+        self._validate_config()
         X = np.asarray(X, dtype=float)
         y = np.asarray(y, dtype=float).ravel()
         self.n_features_in_ = X.shape[1]
@@ -118,6 +139,13 @@ class MLPClassifier:
 
             p_train, _ = forward(self.params_, X)
             train_loss = bce_loss(p_train, y) + l2_penalty(self.params_, self.config["l2"])
+            if not np.isfinite(train_loss):
+                raise FloatingPointError(
+                    f"non-finite training loss ({train_loss!r}) at epoch {epoch}; "
+                    f"lr={self.config['lr']!r}. Lower the learning rate or check the inputs.")
+            if not np.isfinite(grad_norm):
+                raise FloatingPointError(
+                    f"non-finite gradient norm at epoch {epoch}; lr={self.config['lr']!r}.")
             epoch_row = {"epoch": epoch, "train_loss": train_loss,
                          "train_pr_auc": float(average_precision_score(y, p_train)),
                          "grad_norm": grad_norm,

@@ -13,10 +13,11 @@ result I cannot, and two failures that are more useful than the headline.
 **The defensible result:** on the three development folds, three seeds per fold, partial
 fine-tuning of the pretrained encoder scored **0.7166 PR-AUC against 0.6737 for the scratch
 baseline** — a paired gain of **+0.0428**, positive in all three folds, clearing the
-pre-registered rule. At 120 target rows the frozen encoder scored **0.6914 against 0.4601**
-for scratch — better than what scratch reached with all 3,600 rows (0.6715). On this task,
-pretraining substitutes for the entire target-training range I tested; more target rows
-closed the gap but never erased it.
+pre-registered rule. At 120 target rows (fold 2, three seeds averaged — the three-fold check
+follows below) the frozen encoder scored **0.6914 against 0.4601** for scratch — better than
+what scratch reached with all 3,600 rows (0.6715). On this task, pretraining substitutes for
+the entire target-training range I tested; more target rows closed the gap but never erased
+it.
 
 **The result I cannot claim:** on the sealed 1,200-row test block the selected model scored
 **0.6911 AP against 0.6752** for scratch. The paired bootstrap interval for that +0.0160
@@ -24,19 +25,28 @@ difference is **[-0.0057, +0.0378]**, which includes zero. The development evide
 strong; the test confirmation is inconclusive. The report says both things, in that order,
 and does not turn the second into the first.
 
-**The two failures worth reading:** the masked-reconstruction arm lost 0.043 against
+**The two failures worth reading:** the masked-reconstruction arm lost 0.026 against
 scratch, and the frozen wrong-concept encoder was catastrophic at 120 rows (0.2133 vs
 0.4601) yet slightly *better* than scratch at 500 rows, before flattening at a ceiling of
 ~0.59. Neither fits the simple story I expected, and both are in the report with the
 explanation I believe.
+
+A correction is part of that second failure. The first version of this submission trained
+the masked autoencoder to reproduce the *masked* row, so its target had zeros where the
+features were hidden. The cheapest solution was to copy the visible input, the encoder was
+never asked to predict a hidden value, and the reported reconstruction MSE measured that
+copying. That is fixed here: the decoder now reconstructs the unmasked row, early stopping
+follows the error on the hidden cells, and both numbers are reported. The corrected arm is
+still below scratch, but by 0.026 rather than 0.043, and the reason is different — see
+"What I got wrong" #1.
 
 ## Setup and run
 
 ```
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
-.venv/bin/pytest -q                              # 31 tests, under 10 s
-.venv/bin/python src/run_transfer.py             # ~4 min, writes results/
+.venv/bin/pytest -q                              # 35 tests, under 10 s
+.venv/bin/python src/run_transfer.py             # ~5 min, writes results/
 ```
 
 The run is one command: audit, pretrain, full-data matrix, data-efficiency curve, compute
@@ -111,11 +121,19 @@ Two objectives, both trained on the 27,000-row source training block, validated 
 remaining 3,000:
 
 - **Supervised** — binary cross-entropy on source labels. PR-AUC **0.7084**, ROC-AUC
-  0.8884, 38 epochs, best epoch 30, 4,028 updates, **1.8 s**.
+  0.8884, 38 epochs, best epoch 30, 4,028 updates, **3.7 s**.
 - **Masked reconstruction** — hide 15% of the standardised inputs, encode 23→64→32,
-  reconstruct the full row with MSE. No labels. Validation MSE fell **0.651 → 0.035** over
-  60 epochs, **2.1 s**. The 60th epoch was still the best, so the objective did not fully
-  converge; that is a limitation, not a hidden detail.
+  reconstruct the **unmasked** row with MSE. No labels. Hidden-cell MSE fell **1.063 →
+  0.654** over 60 epochs (**5.8 s**); the full-row figure fell 0.780 → 0.143 over the same
+  run. Early stopping watches the hidden-cell curve, because the full-row number is
+  dominated by copying the visible features. The 60th epoch was still the best, so the
+  objective did not fully converge; that is a limitation, not a hidden detail.
+
+Hidden-cell MSE of 0.654 is the number that matters: it says the encoder recovers a hidden
+standardised feature only modestly better than predicting the column mean (MSE 1.0). That
+is a modest representation, and it is what the downstream `T4` result reflects. The
+earlier version of this report quoted 0.035, which was the error against the masked input
+— an easy number that said nothing about prediction.
 
 The classifier head from pretraining is discarded. `encoder_to_classifier` copies
 `W1,b1,W2,b2`, initialises `W3,b3` fresh, and refuses a shape mismatch. The source-fitted
@@ -138,7 +156,7 @@ looks like.
 | `T1_frozen_encoder` | feature extraction | supervised | 33 | 3e-3 | 0.7140 ±0.0205 | 0.0001 | +0.0402 ±0.0424 | 3/3 | fail | rejected |
 | `T2_unfreeze_last_block` | partial fine-tune | supervised | 2,113 | 1e-3 | **0.7166** ±0.0247 | 0.0005 | **+0.0428 ±0.0301** | 3/3 | pass | **selected** |
 | `T3_finetune_all` | full fine-tune | supervised | 3,649 | 3e-4 | 0.6950 ±0.0328 | 0.0052 | +0.0213 ±0.0151 | 3/3 | pass | passed, not selected |
-| `T4_ssl_finetune_all` | SSL + fine-tune | masked | 3,649 | 3e-4 | 0.6310 ±0.0419 | 0.0011 | -0.0427 ±0.0077 | 0/3 | fail | rejected |
+| `T4_ssl_finetune_all` | SSL + fine-tune | masked | 3,649 | 3e-4 | 0.6477 ±0.0430 | 0.0028 | -0.0260 ±0.0078 | 0/3 | fail | rejected |
 | `N1_shifted_finetune_all` | wrong-concept | inverted | 3,649 | 3e-4 | 0.6666 ±0.0451 | 0.0025 | -0.0071 ±0.0055 | 0/3 | fail | rejected |
 | `N2_shifted_frozen_encoder` | wrong-concept frozen | inverted | 33 | 3e-3 | 0.6343 ±0.0447 | 0.0002 | -0.0394 ±0.0355 | 0/3 | fail | rejected |
 
@@ -177,12 +195,12 @@ so the comparison stays paired.
 
 | Target rows | Scratch | Frozen encoder | Partial fine-tune | Full fine-tune | SSL + fine-tune | Inverted, fine-tune | Inverted, frozen |
 |---|---|---|---|---|---|---|---|
-| 120 | 0.460 | **0.691** | 0.679 | 0.612 | 0.449 | 0.366 | 0.213 |
-| 250 | 0.510 | **0.692** | 0.677 | 0.633 | 0.534 | 0.517 | 0.538 |
-| 500 | 0.566 | **0.692** | 0.684 | 0.639 | 0.579 | 0.584 | 0.590 |
-| 1,000 | 0.604 | 0.692 | **0.696** | 0.670 | 0.609 | 0.624 | 0.592 |
-| 2,000 | 0.638 | 0.692 | **0.697** | 0.676 | 0.618 | 0.651 | 0.594 |
-| 3,600 | 0.672 | 0.692 | **0.699** | 0.686 | 0.622 | 0.671 | 0.596 |
+| 120 | 0.460 | **0.691** | 0.679 | 0.612 | 0.441 | 0.366 | 0.213 |
+| 250 | 0.510 | **0.692** | 0.677 | 0.633 | 0.541 | 0.517 | 0.538 |
+| 500 | 0.566 | **0.692** | 0.684 | 0.639 | 0.588 | 0.584 | 0.590 |
+| 1,000 | 0.604 | 0.692 | **0.696** | 0.670 | 0.621 | 0.624 | 0.592 |
+| 2,000 | 0.638 | 0.692 | **0.697** | 0.676 | 0.631 | 0.651 | 0.594 |
+| 3,600 | 0.672 | 0.692 | **0.699** | 0.686 | 0.638 | 0.671 | 0.596 |
 
 At 120 rows the frozen encoder gains **+0.231** over scratch; partial fine-tuning gains
 +0.219. At 3,600 rows the gains are +0.020 and +0.027. The frozen arm is a flat line by
@@ -190,7 +208,9 @@ construction — a fixed representation cannot improve with more data — while 
 fine-tuning climbs from 0.679 to 0.699 and overtakes it around 1,000 rows.
 
 The three-fold check at 500 rows confirms the direction is not a fold-2 artefact: frozen
-+0.1157 ±0.0433 (3/3), partial +0.1082 ±0.0310 (3/3), full +0.0593 ±0.0199 (3/3). It also
++0.1157 ±0.0433 (3/3), partial +0.1082 ±0.0310 (3/3), full +0.0593 ±0.0199 (3/3). The SSL
+arm is also positive there, +0.0130 ±0.0086 (3/3) — its one region of gain, and small
+enough that the full-data result still loses by 0.026. It also
 confirms the awkward middle for the inverted encoder: frozen +0.0312 ±0.0209 (3/3), because
 a 33-parameter head at 500 rows is a low-variance model even when the features are wrong.
 That is discussed in the next section.
@@ -208,18 +228,25 @@ in between early and lower late.
 
 | Updates | Scratch | Frozen encoder | Partial fine-tune | Full fine-tune | SSL + fine-tune | Inverted, frozen |
 |---|---|---|---|---|---|---|
-| 50 | 0.484 | **0.691** | 0.683 | 0.668 | 0.326 | 0.112 |
-| 100 | 0.569 | 0.692 | 0.689 | 0.669 | 0.477 | 0.255 |
-| 200 | 0.603 | 0.692 | 0.693 | 0.671 | 0.589 | 0.553 |
-| 400 | 0.623 | 0.692 | 0.696 | 0.673 | 0.618 | 0.589 |
-| 800 | 0.640 | 0.692 | 0.697 | 0.680 | 0.621 | 0.591 |
-| 1,600 | 0.658 | 0.692 | 0.698 | 0.685 | 0.621 | 0.593 |
+| 50 | 0.484 | **0.691** | 0.683 | 0.668 | 0.318 | 0.112 |
+| 100 | 0.569 | 0.692 | 0.689 | 0.669 | 0.464 | 0.255 |
+| 200 | 0.603 | 0.692 | 0.693 | 0.671 | 0.588 | 0.553 |
+| 400 | 0.623 | 0.692 | 0.696 | 0.673 | 0.625 | 0.589 |
+| 800 | 0.640 | 0.692 | 0.697 | 0.680 | 0.631 | 0.591 |
+| 1,600 | 0.658 | 0.692 | 0.698 | 0.685 | 0.635 | 0.593 |
 
 This is the cleanest statement of what pretraining buys on this problem: **most of the
 score, almost immediately.** It is not a better final model by a wide margin; it is the same
 neighbourhood reached with one-fiftieth of the optimisation. For a team paying for
 fine-tuning runs, that is the argument. For a team with unlimited compute and data, it is
 not.
+
+The axis counts fine-tuning updates only, and that is worth saying plainly: the supervised
+encoder itself cost 4,028 updates on 27,000 source rows (3.7 s) before any of these curves
+began, and the masked encoder cost 6,360 (5.8 s). The honest claim is therefore "given an
+existing checkpoint, most of the score arrives in 50 updates", not "the whole pipeline is
+50 updates cheaper than scratch" — pretraining 27,000 rows is not free. It is cheap here
+only because the source desk was already available.
 
 ![Compute efficiency](results/compute_efficiency.png)
 
@@ -258,12 +285,15 @@ where a small head masks the bad representation by not having enough parameters 
 it badly. That nuance is the most interesting thing I learned today, and it is why the
 report shows the whole curve rather than one number.
 
-The SSL arm has a similar shape but a lower ceiling: 0.449 at 120 rows, 0.622 at 3,600,
-never beating scratch beyond 250 rows. Masked reconstruction on 23 tabular columns does not
-force the representation to preserve the label direction; the encoder can reconstruct the
-input well (MSE 0.035) and still be a poor basis for `breached_sla`. It also hit its
-80-epoch fine-tuning cap on every fold, so its result is a lower bound for this objective at
-this budget, not a verdict on self-supervision.
+The SSL arm has a similar shape but a lower ceiling: 0.441 at 120 rows, 0.638 at 3,600,
+and below scratch everywhere except 250–1,000 rows, where it edges ahead by 0.017–0.031.
+Masked reconstruction on 23 tabular columns does not force the representation to preserve
+the label direction. The honest number for the representation is the hidden-cell MSE,
+**0.654**: the encoder predicts a hidden standardised feature somewhat better than the
+column mean (MSE 1.0) and no better than that, which is exactly why fine-tuning it lands
+below a scratch model trained on target labels. It also hit its 80-epoch fine-tuning cap on
+every fold, so its result is a lower bound for this objective at this budget, not a verdict
+on self-supervision.
 
 ## The sealed block
 
@@ -295,10 +325,16 @@ the claim can be re-derived without retraining.
 
 ## What I got wrong
 
-1. **"Self-supervised pretraining will be close to supervised."** It was not. -0.0427 at
-   full data, 0/3 folds, and worse than scratch at every size above 250 rows. The
-   reconstruction objective learned the input; the target needs a direction the input
-   objective did not preserve.
+1. **"Self-supervised pretraining will be close to supervised."** It was not. -0.026 at
+   full data, 0/3 folds, and below scratch everywhere except the 250–1,000-row middle. The
+   masked objective learned something real but weak: hidden-cell MSE 0.654 against a 1.0
+   baseline is a thin representation, and the target needs a direction the input objective
+   did not preserve.
+   The first version of this report said -0.043 and blamed the objective for reconstructing
+   the input "well" while still being a poor basis for the label. Both halves were wrong: the
+   objective it described was not the one the code ran, and the corrected representation is
+   measurably weak (0.654) rather than good. Removing that paradox is the point — the encoder
+   is a poor basis partly *because* it reconstructs poorly.
 2. **"A wrong-concept encoder will hurt at every data size if frozen."** It hurt badly at
    120 rows and at 3,600, but was slightly *better* than scratch at 250–500. A 33-parameter
    head is a low-variance model, and at a few hundred rows that can beat a data-starved
@@ -319,8 +355,8 @@ the claim can be re-derived without retraining.
 ## Reproducibility
 
 - **One command** rebuilds every table, figure and JSON: `python src/run_transfer.py`
-  (238.1 s in the recorded run on this laptop, including 290-ish fits, pretraining and the
-test look; a quieter run took 135 s).
+  (288.0 s in the recorded run on this laptop, including 290-ish fits, pretraining and the
+test look; the same script took 135 s on a quiet machine).
 - **Same seed twice** gives bit-identical parameters and probabilities; the test suite
   asserts it, and the audit asserts it on the real fold.
 - **Checkpoint round-trip**: the selected model is saved with its source-fitted scaler,
@@ -360,7 +396,13 @@ test look; a quieter run took 135 s).
   choice costs +0.0013, so it is not the cause, but a deployment that refits the scaler on
   target data would change the input contract and should be re-evaluated.
 - **The masked objective under-converged.** Its 60-epoch cap and the 80-epoch target cap
-  mean the SSL result is a lower bound at this budget.
+  mean the SSL result is a lower bound at this budget. Its hidden-cell MSE of 0.654 is a
+  modest representation: 23 standardised tabular columns carry little shared structure for
+  a 15% mask to exploit, so this is a weak test of self-supervision as a family.
+- **The test look trains one seed per arm.** The bootstrap resamples rows, not seeds, so it
+  does not price in fine-tuning variance (scratch seed sd 0.008 is half the observed +0.016
+  difference). A three-seed test look would be the honest version; the interval reported here
+  is therefore a lower bound on the uncertainty.
 - **The test block is reused.** Day 11 used it once; Day 13 uses it once. The interval
   includes zero, so the test result is inconclusive rather than negative.
 - **Threshold 0.3386** is the best-F1 threshold on 960 validation rows, not a
@@ -405,7 +447,8 @@ Day_13/
 │   ├── experiment_plan.md           # hypotheses + deviations, written before the run
 │   ├── study_notes.md               # four study outputs + viva answers
 │   ├── audit.md                     # Task A, with measured values
-│   └── model_card.md                # encoder + selected classifier
+│   ├── model_card.md                # encoder + selected classifier
+│   └── review_response.md           # answer to the Day 13 code review, finding by finding
 ├── src/
 │   ├── data.py, preprocess.py       # inherited from Day 11/12
 │   ├── source.py                    # related and inverted desks
@@ -416,7 +459,7 @@ Day_13/
 │   ├── audit.py                     # ten executable checks
 │   ├── viz.py                       # seven figures
 │   └── run_transfer.py              # one command for the day
-├── tests/test_transfer.py           # 31 tests
+├── tests/test_transfer.py           # 38 tests
 ├── results/                         # tables, JSON, plots, logs, checkpoints
 └── evidence/                        # recorded pytest and run output
 ```
@@ -428,5 +471,5 @@ Day_13/
 | Pretraining, fine-tuning and inference are distinguished correctly | `docs/study_notes.md` section 2; the table of activities and losses; `pretrain.py` vs `train.py` separation |
 | Model/data provenance is recorded | `results/results.json` (`provenance`, hashes, configs, git commit), `docs/model_card.md`, checkpoint metadata |
 | Comparison is fair and caveats are stated | same folds/seeds/budget; `S0t` scaler control; LR sensitivity; `docs/experiment_plan.md` decision rule and deviations; "What I got wrong" |
-| No unsupported performance claim is made | dev claim bounded by 3 folds × 3 seeds and the rule; test difference +0.0160 with CI [-0.0057, 0.0378] explicitly reported as inconclusive |
+| No unsupported performance claim is made | dev claim bounded by 3 folds × 3 seeds and the rule; test difference +0.0160 with CI [-0.0057, 0.0378] explicitly reported as inconclusive; the SSL arm reports hidden-cell MSE 0.654, not the masked-input copy error |
 | The model pipeline is reproducible | one command; same-seed 0.0; checkpoint round-trip 0.0; frozen-layer assertions; audit anchor exact |

@@ -16,8 +16,9 @@ Architecture (binary classification):
              -> Z2 = A1 W2 + b2 -> A2 = relu(Z2)   (m, h2)
              -> Z3 = A2 W3 + b3 -> p = sigmoid(Z3) (m, 1)
 
-Loss is binary cross-entropy computed from logits for numerical safety, plus an L2
-penalty on the weights (biases are not penalised, which is the usual convention).
+Loss is binary cross-entropy computed from probabilities (clipped away from 0 and 1 so
+the logarithm stays finite), plus an L2 penalty on the weights (biases are not penalised,
+which is the usual convention).
 """
 from __future__ import annotations
 

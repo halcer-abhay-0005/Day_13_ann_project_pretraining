@@ -24,7 +24,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).parent.parent / "src"))
 
 import experiment
 from audit import EXPECTED_TARGET_SHA256, file_sha256, run_audit
-from data import FEATURES, LEAKY, TARGET, load_tickets, make_tickets, clean
+from data import CATEGORICAL, FEATURES, LEAKY, NUMERIC, TARGET, load_tickets, make_tickets, clean
 from experiment import (ARM_BY_ID, ARMS, REFERENCE, RULE, choose, compare_to_reference,
                         compute_curve, data_efficiency, development_block,
                         domain_shift_report, fold_check_at_size, folds, paired,
@@ -128,6 +128,39 @@ def test_preprocessing_statistics_change_when_refit_on_target(dev_test):
     pre_source = TabularPreprocessor().fit(source)
     pre_target = TabularPreprocessor().fit(dev.iloc[:1200])
     assert not np.allclose(pre_source.mean_, pre_target.mean_)
+
+
+def test_preprocessor_handles_an_empty_column_group(dev_test):
+    """Carried Day 11/12 finding: an empty group must not crash inside np.column_stack."""
+    dev, _ = dev_test
+    numeric_only = TabularPreprocessor(categorical=[]).fit(dev.iloc[:500])
+    assert numeric_only.transform(dev.iloc[:5]).shape == (5, len(NUMERIC))
+    categorical_only = TabularPreprocessor(numeric=[]).fit(dev.iloc[:500])
+    assert categorical_only.transform(dev.iloc[:5]).shape[0] == 5
+    assert categorical_only.transform(dev.iloc[:5]).shape[1] > 0
+    with pytest.raises(ValueError, match="no columns"):
+        TabularPreprocessor(numeric=[], categorical=[]).fit(dev.iloc[:500]).transform(
+            dev.iloc[:5])
+
+
+def test_invalid_training_knobs_fail_loudly():
+    """Carried Day 12 finding: a negative lr used to train silently in the wrong direction."""
+    X, y = toy(seed=5, d=23)
+    for bad in ({"lr": -1e-3}, {"lr": 0.0}, {"lr": float("nan")}):
+        with pytest.raises(ValueError, match="lr must be a positive"):
+            MLPClassifier(epochs=1, **bad).fit(X, y)
+    for bad in ({"keep_prob": 0.0}, {"keep_prob": 1.5}):
+        with pytest.raises(ValueError, match="keep_prob"):
+            MLPClassifier(epochs=1, **bad).fit(X, y)
+    with pytest.raises(ValueError, match="l2 must be"):
+        MLPClassifier(epochs=1, l2=-1.0).fit(X, y)
+
+
+def test_non_finite_loss_stops_the_run_instead_of_returning_a_model():
+    X, y = toy(seed=6, d=4)
+    X[0, 0] = np.inf
+    with pytest.raises(FloatingPointError, match="non-finite"):
+        MLPClassifier(epochs=2, batch_size=16).fit(X, y)
 
 
 # ------------------------------------------------------------------------ encoders

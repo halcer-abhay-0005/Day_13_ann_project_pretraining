@@ -90,7 +90,7 @@ which is leakage, not skill.
 | Frozen encoder (T1) | 0.7140 ± 0.0205 | +0.0402 ± 0.0424 | 3/3 (rule failed on spread) |
 | Last block + head (T2, selected) | **0.7166 ± 0.0247** | **+0.0428 ± 0.0301** | 3/3 (rule passed) |
 | Full fine-tune (T3) | 0.6950 ± 0.0328 | +0.0213 ± 0.0151 | 3/3 (rule passed) |
-| SSL + fine-tune (T4) | 0.6310 ± 0.0419 | -0.0427 ± 0.0077 | 0/3 |
+| SSL + fine-tune (T4) | 0.6477 ± 0.0430 | -0.0260 ± 0.0078 | 0/3 |
 | Inverted init, fine-tune (N1) | 0.6666 ± 0.0451 | -0.0071 ± 0.0055 | 0/3 |
 | Inverted init, frozen (N2) | 0.6343 ± 0.0447 | -0.0394 ± 0.0355 | 0/3 |
 
@@ -126,7 +126,9 @@ updates; scratch reaches 0.6581 after 1,600.
   The `S0t` control (+0.0013) shows this is not driving the result, but it is a deliberate
   choice.
 - **Weak self-supervised arm.** The masked autoencoder hit its 60-epoch cap and its target
-  result is a lower bound for that objective, not a verdict on self-supervision.
+  result is a lower bound for that objective, not a verdict on self-supervision. Its
+  hidden-cell reconstruction MSE is **0.654** against a 1.0 predict-the-mean baseline, so
+  the representation it learned is measurably thin — which is the finding, not a bug.
 - **Threshold.** 0.3386 maximises F1 on validation. That is not necessarily the
   cost-minimising threshold for a real SLA; a cost matrix would be required.
 - **No drift monitoring.** The model card describes a fixed artefact. Production use would
