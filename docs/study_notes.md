@@ -116,9 +116,9 @@ rate and class balance. In this repo `encoder_to_classifier` does exactly that: 
   **unmasked** row, and the number worth quoting is the error on the cells that were
   hidden: **1.063 → 0.654** over 60 epochs, about 3.0 s. The full-row figure fell 0.780 →
   0.143 over the same run, but that is mostly the decoder copying the visible features —
-  which is exactly the mistake the first version of this code made. The 60th epoch was
-  still the best, so the objective had not fully converged; that is recorded as a
-  limitation, not hidden.
+  which is exactly the mistake the first version of this code made. The best epoch was 59
+  of 60 and the curve was still drifting down (0.678 → 0.654 over the last 30 epochs), so
+  this is a lower bound at this budget, recorded as a limitation rather than hidden.
 - A deliberately inverted desk for the stress test: source PR-AUC 0.5109 on its own labels,
   which is what you would expect from a model that learned the inverse concept.
 
@@ -265,8 +265,9 @@ that matches mine? "It was free to download" is not an answer to any of those.
   improvement is claimed.
 - Three folds of 1,200 rows, and seed noise of 0.007–0.008 on the baseline. Effects below
   ~0.01 are not resolved by this design.
-- The masked autoencoder had not converged at its 60-epoch cap. Its downstream result is a
-  lower bound on what that objective could do, not a definitive verdict on self-supervision.
+- The masked autoencoder was still improving slowly at its 60-epoch cap (best epoch 59).
+  Its downstream result is a lower bound on what that objective could do, not a definitive
+  verdict on self-supervision.
   Its hidden-cell reconstruction MSE of 0.654 against a 1.0 mean-predictor baseline says
   the learned representation is thin, which is the honest reading of the -0.026 result.
 - The source domain was built by me to be related. A real source domain may be more or less

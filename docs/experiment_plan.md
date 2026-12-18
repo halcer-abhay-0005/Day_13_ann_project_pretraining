@@ -121,11 +121,12 @@ already used once on Day 11, so this is a confirmation, not a fresh holdout.
    0.6477 at full data, -0.0260 against scratch, with 0/3 folds. But from 250 to 1,000 rows
    it was slightly *above* scratch (+0.0309, +0.0226, +0.0174, all 3/3 seeds positive), and
    the three-fold check at 500 rows passed the rule (+0.0130, 3/3). It also hit its 80-epoch
-   cap on all three folds, so it is underfit as well as weak. Its hidden-cell
-   reconstruction MSE is 0.654 against a 1.0 mean-predictor baseline, which is the
-   representation this result reflects. The honest conclusion is "this masked objective, at
-   this budget, produced a representation with a low ceiling and no advantage once the
-   target has 2,000+ rows"; it is not "self-supervision cannot work on tabular data".
+   cap on all three folds (`best_epoch` 80, 79.7, 79.3), so it is underfit as well as weak.
+   Its hidden-cell reconstruction MSE is 0.654 against a 1.0 mean-predictor baseline, which
+   is the representation this result reflects. The honest conclusion is "this masked
+   objective, at this budget, produced a representation with a low ceiling and no advantage
+   once the target has 2,000+ rows"; it is not "self-supervision cannot work on tabular
+   data".
    *Correction:* an earlier version of this plan quoted 0.6310 / -0.0427. That run trained
    the decoder against the masked row, so it never had to predict a hidden value; the arm
    has been rerun with the unmasked row as the target.

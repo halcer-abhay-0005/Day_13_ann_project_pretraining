@@ -125,8 +125,9 @@ updates; scratch reaches 0.6581 after 1,600.
 - **Frozen preprocessing.** The scaler and one-hot state is part of the pretrained artefact.
   The `S0t` control (+0.0013) shows this is not driving the result, but it is a deliberate
   choice.
-- **Weak self-supervised arm.** The masked autoencoder hit its 60-epoch cap and its target
-  result is a lower bound for that objective, not a verdict on self-supervision. Its
+- **Weak self-supervised arm.** The masked autoencoder ran to its 60-epoch cap (best epoch
+  59, still improving slowly) and its target result is a lower bound for that objective,
+  not a verdict on self-supervision. Its
   hidden-cell reconstruction MSE is **0.654** against a 1.0 predict-the-mean baseline, so
   the representation it learned is measurably thin — which is the finding, not a bug.
 - **Threshold.** 0.3386 maximises F1 on validation. That is not necessarily the

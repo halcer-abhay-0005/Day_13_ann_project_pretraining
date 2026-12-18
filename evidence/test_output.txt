@@ -43,4 +43,4 @@ tests/test_transfer.py::test_comparison_requires_every_arm_to_have_three_folds P
 tests/test_transfer.py::test_audit_passes_on_the_frozen_experiment PASSED [ 97%]
 tests/test_transfer.py::test_metrics_agree_with_sklearn PASSED           [100%]
 
-============================= 38 passed in 28.78s ==============================
+============================== 38 passed in 6.61s ==============================

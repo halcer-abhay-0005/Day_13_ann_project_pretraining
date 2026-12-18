@@ -126,8 +126,9 @@ remaining 3,000:
   reconstruct the **unmasked** row with MSE. No labels. Hidden-cell MSE fell **1.063 →
   0.654** over 60 epochs (**3.0 s**); the full-row figure fell 0.780 → 0.143 over the same
   run. Early stopping watches the hidden-cell curve, because the full-row number is
-  dominated by copying the visible features. The 60th epoch was still the best, so the
-  objective did not fully converge; that is a limitation, not a hidden detail.
+  dominated by copying the visible features. The curve was still drifting down at the cap
+  (best epoch 59 of 60; 0.678 → 0.654 over the last 30 epochs), so this is a lower bound at
+  this budget rather than a converged result. That is a limitation, not a hidden detail.
 
 Hidden-cell MSE of 0.654 is the number that matters: it says the encoder recovers a hidden
 standardised feature only modestly better than predicting the column mean (MSE 1.0). That
@@ -395,10 +396,11 @@ test look; the same script took 135 s on a quiet machine).
 - **Frozen preprocessing is part of the pretrained artefact.** The `S0t` control shows the
   choice costs +0.0013, so it is not the cause, but a deployment that refits the scaler on
   target data would change the input contract and should be re-evaluated.
-- **The masked objective under-converged.** Its 60-epoch cap and the 80-epoch target cap
-  mean the SSL result is a lower bound at this budget. Its hidden-cell MSE of 0.654 is a
-  modest representation: 23 standardised tabular columns carry little shared structure for
-  a 15% mask to exploit, so this is a weak test of self-supervision as a family.
+- **The masked objective had not converged.** Its 60-epoch cap (best epoch 59) and the
+  80-epoch target cap mean the SSL result is a lower bound at this budget. Its hidden-cell
+  MSE of 0.654 is a modest representation: 23 standardised tabular columns carry little
+  shared structure for a 15% mask to exploit, so this is a weak test of self-supervision as
+  a family.
 - **The test look trains one seed per arm.** The bootstrap resamples rows, not seeds, so it
   does not price in fine-tuning variance (scratch seed sd 0.008 is half the observed +0.016
   difference). A three-seed test look would be the honest version; the interval reported here
