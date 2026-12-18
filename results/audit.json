@@ -196,21 +196,21 @@
           "pr_auc": 0.6285,
           "best_epoch": 99,
           "updates": 1110,
-          "seconds": 0.432
+          "seconds": 0.739
         },
         {
           "fold": 1,
           "pr_auc": 0.7159,
           "best_epoch": 83,
           "updates": 1805,
-          "seconds": 0.615
+          "seconds": 0.93
         },
         {
           "fold": 2,
           "pr_auc": 0.6645,
           "best_epoch": 61,
           "updates": 2117,
-          "seconds": 0.651
+          "seconds": 0.793
         }
       ]
     },

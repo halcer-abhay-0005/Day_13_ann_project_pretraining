@@ -22,9 +22,9 @@
       0.6388
     ],
     "T4_ssl_finetune_all": [
-      0.5699,
-      0.6627,
-      0.5794
+      0.5755,
+      0.6701,
+      0.5881
     ],
     "N1_shifted_finetune_all": [
       0.5665,
@@ -85,18 +85,18 @@
     },
     "T4_ssl_finetune_all": {
       "vs_reference": {
-        "mean": 0.0058,
-        "std": 0.0077,
-        "positive": 2,
+        "mean": 0.013,
+        "std": 0.0086,
+        "positive": 3,
         "n": 3,
         "per_fold": [
-          0.0049,
-          -0.0015,
-          0.0139
+          0.0105,
+          0.0059,
+          0.0226
         ]
       },
-      "passes": false,
-      "reason": "gain smaller than fold-to-fold spread"
+      "passes": true,
+      "reason": "gain clears the fold spread and wins >= 2/3 folds"
     },
     "N1_shifted_finetune_all": {
       "vs_reference": {

@@ -1,2 +1,46 @@
-...............................                                          [100%]
-31 passed in 5.83s
+============================= test session starts ==============================
+platform darwin -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0 -- /Users/apple/Desktop/30_day_learning/Day_13/.venv/bin/python
+cachedir: .pytest_cache
+rootdir: /Users/apple/Desktop/30_day_learning/Day_13
+collecting ... collected 38 items
+
+tests/test_transfer.py::test_target_file_matches_day12_hash PASSED       [  2%]
+tests/test_transfer.py::test_feature_contract_excludes_post_outcome_columns PASSED [  5%]
+tests/test_transfer.py::test_source_domains_have_the_target_schema_and_no_shared_ids PASSED [  7%]
+tests/test_transfer.py::test_domain_generator_is_deterministic_and_domains_differ PASSED [ 10%]
+tests/test_transfer.py::test_shared_source_scaler_gives_target_the_same_columns PASSED [ 13%]
+tests/test_transfer.py::test_sharing_the_source_scaler_does_not_leak_target_rows PASSED [ 15%]
+tests/test_transfer.py::test_preprocessing_statistics_change_when_refit_on_target PASSED [ 18%]
+tests/test_transfer.py::test_preprocessor_handles_an_empty_column_group PASSED [ 21%]
+tests/test_transfer.py::test_invalid_training_knobs_fail_loudly PASSED   [ 23%]
+tests/test_transfer.py::test_non_finite_loss_stops_the_run_instead_of_returning_a_model PASSED [ 26%]
+tests/test_transfer.py::test_encoder_to_classifier_copies_encoder_and_resets_head PASSED [ 28%]
+tests/test_transfer.py::test_encoder_to_classifier_rejects_a_shape_mismatch PASSED [ 31%]
+tests/test_transfer.py::test_frozen_encoder_weights_do_not_move PASSED   [ 34%]
+tests/test_transfer.py::test_partial_freeze_moves_only_the_last_block PASSED [ 36%]
+tests/test_transfer.py::test_full_finetune_moves_the_encoder PASSED      [ 39%]
+tests/test_transfer.py::test_trainable_key_typos_fail_loudly PASSED      [ 42%]
+tests/test_transfer.py::test_encoder_keys_are_the_representation_not_the_head PASSED [ 44%]
+tests/test_transfer.py::test_autoencoder_gradient_matches_finite_difference PASSED [ 47%]
+tests/test_transfer.py::test_autoencoder_loss_falls_on_a_fixed_batch PASSED [ 50%]
+tests/test_transfer.py::test_mask_keeps_at_least_one_feature_per_row PASSED [ 52%]
+tests/test_transfer.py::test_masked_objective_targets_the_unmasked_row PASSED [ 55%]
+tests/test_transfer.py::test_ae_loss_uses_the_explicit_target PASSED     [ 57%]
+tests/test_transfer.py::test_autoencoder_gradient_matches_finite_difference_against_a_masked_target PASSED [ 60%]
+tests/test_transfer.py::test_masked_pretraining_reports_hidden_cell_error PASSED [ 63%]
+tests/test_transfer.py::test_masked_pretraining_reduces_reconstruction_error PASSED [ 65%]
+tests/test_transfer.py::test_pretraining_provenance_is_complete PASSED   [ 68%]
+tests/test_transfer.py::test_encoder_checkpoint_roundtrips_without_refitting PASSED [ 71%]
+tests/test_transfer.py::test_folds_and_subsample_keep_rows_paired_and_ordered PASSED [ 73%]
+tests/test_transfer.py::test_decision_rule_matches_the_one_written_in_the_plan PASSED [ 76%]
+tests/test_transfer.py::test_paired_bootstrap_is_indifferent_to_identical_predictions PASSED [ 78%]
+tests/test_transfer.py::test_run_one_reports_the_expected_shape PASSED   [ 81%]
+tests/test_transfer.py::test_data_efficiency_is_paired_across_arms PASSED [ 84%]
+tests/test_transfer.py::test_compute_curve_reaches_the_budget_it_reports PASSED [ 86%]
+tests/test_transfer.py::test_domain_shift_separates_covariate_from_concept_shift PASSED [ 89%]
+tests/test_transfer.py::test_arm_specs_are_unique_and_declare_a_strategy PASSED [ 92%]
+tests/test_transfer.py::test_comparison_requires_every_arm_to_have_three_folds PASSED [ 94%]
+tests/test_transfer.py::test_audit_passes_on_the_frozen_experiment PASSED [ 97%]
+tests/test_transfer.py::test_metrics_agree_with_sklearn PASSED           [100%]
+
+============================= 38 passed in 28.78s ==============================
