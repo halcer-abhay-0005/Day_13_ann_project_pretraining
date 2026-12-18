@@ -200,12 +200,16 @@ def plot_pretraining(histories: dict, path) -> None:
         axes[0].set_ylabel("loss")
         axes[0].legend(frameon=False)
 
-        axes[1].plot(masked["epoch"], masked["train_recon"], label="train MSE")
-        axes[1].plot(masked["epoch"], masked["val_recon"], label="source val MSE")
+        axes[1].plot(masked["epoch"], masked["val_hidden"], label="source val, hidden cells",
+                     lw=2.2)
+        axes[1].plot(masked["epoch"], masked["train_hidden"], label="train, hidden cells",
+                     lw=1.2, ls="--")
+        axes[1].plot(masked["epoch"], masked["val_recon"], label="source val, full row",
+                     lw=1.2, ls=":", color="grey")
         axes[1].set_title("Masked reconstruction (no labels)")
         axes[1].set_xlabel("epoch")
         axes[1].set_ylabel("reconstruction MSE")
-        axes[1].legend(frameon=False)
+        axes[1].legend(frameon=False, fontsize=7)
         fig.tight_layout()
         fig.savefig(path, bbox_inches="tight")
         plt.close(fig)

@@ -274,19 +274,58 @@ def ae_forward(params: dict, X: np.ndarray):
     return rec, code, cache
 
 
-def ae_loss(params: dict, X: np.ndarray, l2: float = 0.0) -> float:
-    """Mean squared reconstruction error plus weight decay on the two weight matrices."""
+def ae_target(X: np.ndarray, target: np.ndarray | None) -> np.ndarray:
+    """Resolve what the decoder is asked to reproduce.
+
+    For a masked autoencoder the input `X` passed to `ae_forward` has zeros where
+    features were hidden, so `X` can only be the target for an *unmasked* autoencoder.
+    Every masked call must pass the unmasked rows explicitly; defaulting to `X` there
+    silently turns the objective into "copy the visible input", which never asks the
+    network to predict a hidden value.
+    """
+    want = X if target is None else np.asarray(target, dtype=float)
+    if want.shape != X.shape:
+        raise ValueError(f"reconstruction target shape {want.shape} does not match "
+                         f"masked input shape {X.shape}")
+    return want
+
+
+def ae_loss(params: dict, X: np.ndarray, l2: float = 0.0,
+            target: np.ndarray | None = None) -> float:
+    """Mean squared reconstruction error plus weight decay on the two weight matrices.
+
+    `target` is the row the decoder should reproduce. Pass the unmasked rows when `X`
+    is masked; see `ae_target`.
+    """
+    want = ae_target(X, target)
     rec, _, _ = ae_forward(params, X)
-    mse = float(np.mean((rec - X) ** 2))
+    mse = float(np.mean((rec - want) ** 2))
     penalty = 0.5 * l2 * (float(np.sum(params["e1"] ** 2)) + float(np.sum(params["e2"] ** 2))
                           + float(np.sum(params["dW"] ** 2)))
     return mse + penalty
 
 
-def ae_backward(params: dict, cache: dict, l2: float = 0.0) -> dict:
+def ae_hidden_mse(params: dict, X_masked: np.ndarray, target: np.ndarray,
+                  mask: np.ndarray) -> float:
+    """Reconstruction MSE over the hidden cells only.
+
+    Full-row MSE on a masked input is dominated by copying the visible features, so it
+    cannot distinguish a working masked autoencoder from one that has learned the
+    identity on the cells it can see. This is the number that measures the objective.
+    """
+    mask = np.asarray(mask, dtype=bool)
+    if not mask.any():
+        raise ValueError("hidden-cell MSE needs at least one masked cell")
+    rec, _, _ = ae_forward(params, X_masked)
+    return float(np.mean((rec - np.asarray(target, dtype=float))[mask] ** 2))
+
+
+def ae_backward(params: dict, cache: dict, l2: float = 0.0,
+                target: np.ndarray | None = None) -> dict:
     X = cache["X"]
+    want = ae_target(X, target)
     m, d = X.shape
-    dRec = 2.0 * (cache["rec"] - X) / (m * d)
+    dRec = 2.0 * (cache["rec"] - want) / (m * d)
     grads = {"dW": cache["code"].T @ dRec + l2 * params["dW"],
              "db": dRec.sum(axis=0, keepdims=True)}
     dCode = dRec @ params["dW"].T
@@ -318,10 +357,11 @@ def mask_features(X: np.ndarray, fraction: float, rng) -> tuple[np.ndarray, np.n
     return np.where(mask, 0.0, X), mask
 
 
-def ae_gradient_check(params: dict, X, l2: float = 0.0, eps: float = 1e-6) -> float:
+def ae_gradient_check(params: dict, X, l2: float = 0.0, eps: float = 1e-6,
+                      target: np.ndarray | None = None) -> float:
     """Worst relative error across the autoencoder's parameters."""
     _, _, cache = ae_forward(params, X)
-    analytic = ae_backward(params, cache, l2)
+    analytic = ae_backward(params, cache, l2, target=target)
     worst = 0.0
     for key, value in params.items():
         numeric = np.zeros_like(value)
@@ -330,9 +370,9 @@ def ae_gradient_check(params: dict, X, l2: float = 0.0, eps: float = 1e-6) -> fl
             idx = it.multi_index
             original = value[idx]
             value[idx] = original + eps
-            plus = ae_loss(params, X, l2)
+            plus = ae_loss(params, X, l2, target=target)
             value[idx] = original - eps
-            minus = ae_loss(params, X, l2)
+            minus = ae_loss(params, X, l2, target=target)
             value[idx] = original
             numeric[idx] = (plus - minus) / (2 * eps)
             it.iternext()

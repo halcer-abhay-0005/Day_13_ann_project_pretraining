@@ -24,8 +24,8 @@ import time
 
 import numpy as np
 
-from nn import (Adam, ae_backward, ae_forward, ae_loss, clone_params, init_autoencoder,
-                init_params, mask_features, n_parameters)
+from nn import (Adam, ae_backward, ae_forward, ae_hidden_mse, ae_loss, clone_params,
+                init_autoencoder, init_params, mask_features, n_parameters)
 from preprocess import TabularPreprocessor
 from train import MLPClassifier, bce_loss, score
 
@@ -100,7 +100,14 @@ def supervised_pretrain(source_frame, seed: int = 42, config: dict | None = None
 
 def masked_pretrain(source_frame, seed: int = 42, config: dict | None = None,
                     name: str = "source_masked") -> dict:
-    """Masked-feature reconstruction on source inputs, no labels involved."""
+    """Masked-feature reconstruction on source inputs, no labels involved.
+
+    The decoder is asked to reproduce the *unmasked* row. That distinction is the whole
+    objective: if the target is the masked batch (zeros in the hidden cells) the cheapest
+    solution is to copy the visible input, and the encoder is never trained to predict a
+    hidden value. Validation and early stopping therefore use the error on the hidden
+    cells, not the full-row error, which the copy solution already makes small.
+    """
     cfg = {**MASKED, **(config or {})}
     seed = int(cfg.pop("seed", seed))
     train, val = chronological_split(source_frame)
@@ -110,14 +117,17 @@ def masked_pretrain(source_frame, seed: int = 42, config: dict | None = None,
     opt = Adam(params, lr=cfg["lr"])
     rng = np.random.default_rng(seed)
 
-    history = {"epoch": [], "train_recon": [], "val_recon": [], "seconds": []}
+    history = {"epoch": [], "train_recon": [], "val_recon": [],
+               "train_hidden": [], "val_hidden": [], "seconds": []}
     best = {"loss": np.inf, "params": None, "epoch": 0}
     stale = 0
     updates = 0
     # One fixed evaluation mask per split, so the curve measures learning and not which
     # features happened to be hidden that epoch.
-    Xtr_eval, _ = mask_features(Xtr, cfg["mask_fraction"], np.random.default_rng(seed + 2))
-    Xva_eval, _ = mask_features(Xva, cfg["mask_fraction"], np.random.default_rng(seed + 3))
+    Xtr_eval, mtr_eval = mask_features(Xtr, cfg["mask_fraction"],
+                                       np.random.default_rng(seed + 2))
+    Xva_eval, mva_eval = mask_features(Xva, cfg["mask_fraction"],
+                                       np.random.default_rng(seed + 3))
     started = time.perf_counter()
     for epoch in range(1, cfg["epochs"] + 1):
         order = rng.permutation(len(Xtr))
@@ -126,17 +136,25 @@ def masked_pretrain(source_frame, seed: int = 42, config: dict | None = None,
             xb = Xtr[idx]
             xb_masked, _ = mask_features(xb, cfg["mask_fraction"], rng)
             _, _, cache = ae_forward(params, xb_masked)
-            grads = ae_backward(params, cache, cfg["l2"])
+            # Target is the unmasked batch: the hidden cells are what has to be predicted.
+            grads = ae_backward(params, cache, cfg["l2"], target=xb)
             opt.step(params, grads)
             updates += 1
-        train_loss = ae_loss(params, Xtr_eval, cfg["l2"])
-        val_loss = ae_loss(params, Xva_eval, cfg["l2"])
+        train_loss = ae_loss(params, Xtr_eval, cfg["l2"], target=Xtr)
+        val_loss = ae_loss(params, Xva_eval, cfg["l2"], target=Xva)
+        train_hidden = ae_hidden_mse(params, Xtr_eval, Xtr, mtr_eval)
+        val_hidden = ae_hidden_mse(params, Xva_eval, Xva, mva_eval)
         history["epoch"].append(epoch)
         history["train_recon"].append(round(float(train_loss), 6))
         history["val_recon"].append(round(float(val_loss), 6))
+        history["train_hidden"].append(round(float(train_hidden), 6))
+        history["val_hidden"].append(round(float(val_hidden), 6))
         history["seconds"].append(round(time.perf_counter() - started, 3))
-        if val_loss < best["loss"] - 1e-6:
-            best = {"loss": float(val_loss), "params": clone_params(params), "epoch": epoch}
+        # Early stopping on the hidden cells, which is the quantity the objective claims
+        # to improve; full-row MSE would be satisfied by copying the visible inputs.
+        if val_hidden < best["loss"] - 1e-6:
+            best = {"loss": float(val_hidden), "params": clone_params(params),
+                    "epoch": epoch}
             stale = 0
         else:
             stale += 1
@@ -144,19 +162,25 @@ def masked_pretrain(source_frame, seed: int = 42, config: dict | None = None,
                 break
     params = best["params"] if best["params"] is not None else params
     encoder = {k: params[k].copy() for k in ("e1", "eb1", "e2", "eb2")}
-    final_val = ae_loss(params, Xva_eval, cfg["l2"])
+    final_val = ae_loss(params, Xva_eval, cfg["l2"], target=Xva)
+    final_hidden = ae_hidden_mse(params, Xva_eval, Xva, mva_eval)
     return {
         "name": name,
         "objective": "masked feature reconstruction (self-supervised)",
         "params": encoder,
         "source_preprocessor": pre,
-        "source_metrics": {"reconstruction_mse": round(float(final_val), 6)},
+        "source_metrics": {
+            "reconstruction_mse_full_row": round(float(final_val), 6),
+            "reconstruction_mse_hidden_cells": round(float(final_hidden), 6),
+        },
         "summary": {"layers": [Xtr.shape[1], *cfg["hidden"]], "updates": updates,
                     "parameters": n_parameters(params), "best_epoch": best["epoch"]},
         "history": history,
         "seconds": round(time.perf_counter() - started, 2),
         "provenance": {
             "objective": "masked reconstruction",
+            "reconstruction_target": "the unmasked source row",
+            "early_stopping_metric": "hidden-cell MSE",
             "n_source_rows": int(len(train)),
             "n_source_val_rows": int(len(val)),
             "config": {k: v for k, v in cfg.items()},

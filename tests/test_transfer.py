@@ -29,8 +29,8 @@ from experiment import (ARM_BY_ID, ARMS, REFERENCE, RULE, choose, compare_to_ref
                         compute_curve, data_efficiency, development_block,
                         domain_shift_report, fold_check_at_size, folds, paired,
                         paired_bootstrap, passes_rule, run_one, subsample)
-from nn import (ae_backward, ae_forward, ae_gradient_check, ae_loss, encoder_keys,
-                forward, init_autoencoder, init_params, mask_features)
+from nn import (ae_backward, ae_forward, ae_gradient_check, ae_hidden_mse, ae_loss,
+                encoder_keys, forward, init_autoencoder, init_params, mask_features)
 from pretrain import (encoder_to_classifier, load_encoder, masked_pretrain, save_encoder,
                       supervised_pretrain)
 from preprocess import TabularPreprocessor
@@ -223,9 +223,83 @@ def test_mask_keeps_at_least_one_feature_per_row():
     assert np.all(masked[mask] == 0.0)
 
 
+def test_masked_objective_targets_the_unmasked_row():
+    """B1 regression guard: the decoder must be asked for the *unmasked* row.
+
+    The gradient `ae_backward` produces has to be the gradient of
+    mean((rec(X_masked) - X_unmasked)^2), not of mean((rec(X_masked) - X_masked)^2).
+    The two differ only where features were hidden, which is exactly the signal the
+    masked objective exists to create.
+    """
+    rng = np.random.default_rng(4)
+    X = rng.uniform(0.2, 1.0, size=(12, 5))
+    params = {k: np.abs(v) for k, v in init_autoencoder([5, 4, 3], seed=2).items()}
+    X_masked, mask = mask_features(X, 0.4, np.random.default_rng(5))
+    assert mask.any(), "the fixture needs at least one hidden cell"
+
+    _, _, cache = ae_forward(params, X_masked)
+    analytic = ae_backward(params, cache, 0.0, target=X)
+
+    def numeric(target):
+        out = np.zeros_like(params["db"])
+        for j in range(params["db"].shape[1]):
+            original = params["db"][0, j]
+            params["db"][0, j] = original + 1e-6
+            plus = np.mean((ae_forward(params, X_masked)[0] - target) ** 2)
+            params["db"][0, j] = original - 1e-6
+            minus = np.mean((ae_forward(params, X_masked)[0] - target) ** 2)
+            params["db"][0, j] = original
+            out[0, j] = (plus - minus) / 2e-6
+        return out
+
+    np.testing.assert_allclose(analytic["db"], numeric(X), rtol=1e-5, atol=1e-8)
+    # The masked-input target is a different objective and must not match.
+    assert not np.allclose(analytic["db"], numeric(X_masked), rtol=1e-3, atol=1e-6)
+
+
+def test_ae_loss_uses_the_explicit_target():
+    rng = np.random.default_rng(6)
+    X = rng.uniform(0.2, 1.0, size=(10, 4))
+    params = {k: np.abs(v) for k, v in init_autoencoder([4, 3, 2], seed=3).items()}
+    X_masked, mask = mask_features(X, 0.5, np.random.default_rng(7))
+    rec, _, _ = ae_forward(params, X_masked)
+    assert ae_loss(params, X_masked, 0.0, target=X) == pytest.approx(
+        float(np.mean((rec - X) ** 2)), rel=1e-9)
+    assert ae_loss(params, X_masked, 0.0, target=X_masked) == pytest.approx(
+        float(np.mean((rec - X_masked) ** 2)), rel=1e-9)
+    assert ae_hidden_mse(params, X_masked, X, mask) == pytest.approx(
+        float(np.mean((rec - X)[mask] ** 2)), rel=1e-9)
+    with pytest.raises(ValueError, match="does not match"):
+        ae_loss(params, X_masked, 0.0, target=X[:, :3])
+
+
+def test_autoencoder_gradient_matches_finite_difference_against_a_masked_target():
+    """The backward pass is right for a masked input *and* an unmasked target."""
+    rng = np.random.default_rng(8)
+    X = rng.uniform(0.2, 1.0, size=(9, 5))
+    params = {k: np.abs(v) for k, v in init_autoencoder([5, 4, 3], seed=1).items()}
+    X_masked, _ = mask_features(X, 0.4, np.random.default_rng(9))
+    assert ae_gradient_check(params, X_masked, l2=1e-2, target=X) < 1e-5
+
+
+def test_masked_pretraining_reports_hidden_cell_error(artifacts):
+    bundle = artifacts["masked"]
+    metrics = bundle["source_metrics"]
+    assert "reconstruction_mse_hidden_cells" in metrics
+    assert "reconstruction_mse_full_row" in metrics
+    assert metrics["reconstruction_mse_hidden_cells"] > 0.0
+    assert bundle["provenance"]["reconstruction_target"] == "the unmasked source row"
+    assert bundle["provenance"]["early_stopping_metric"] == "hidden-cell MSE"
+    history = bundle["history"]
+    assert len(history["val_hidden"]) == len(history["epoch"])
+    # Early stopping follows the hidden-cell curve, so the kept epoch is its minimum.
+    assert history["val_hidden"][-1] >= min(history["val_hidden"]) - 1e-9
+
+
 def test_masked_pretraining_reduces_reconstruction_error(artifacts):
     history = artifacts["masked"]["history"]
     assert history["val_recon"][-1] < history["val_recon"][0]
+    assert history["val_hidden"][-1] < history["val_hidden"][0]
     assert artifacts["masked"]["provenance"]["labels_used"] is False
 
 
