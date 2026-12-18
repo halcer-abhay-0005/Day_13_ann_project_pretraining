@@ -46,7 +46,7 @@ still below scratch, but by 0.026 rather than 0.043, and the reason is different
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
 .venv/bin/pytest -q                              # 35 tests, under 10 s
-.venv/bin/python src/run_transfer.py             # ~5 min, writes results/
+.venv/bin/python src/run_transfer.py             # ~4 min, writes results/
 ```
 
 The run is one command: audit, pretrain, full-data matrix, data-efficiency curve, compute
@@ -121,10 +121,10 @@ Two objectives, both trained on the 27,000-row source training block, validated 
 remaining 3,000:
 
 - **Supervised** — binary cross-entropy on source labels. PR-AUC **0.7084**, ROC-AUC
-  0.8884, 38 epochs, best epoch 30, 4,028 updates, **3.7 s**.
+  0.8884, 38 epochs, best epoch 30, 4,028 updates, **2.3 s**.
 - **Masked reconstruction** — hide 15% of the standardised inputs, encode 23→64→32,
   reconstruct the **unmasked** row with MSE. No labels. Hidden-cell MSE fell **1.063 →
-  0.654** over 60 epochs (**5.8 s**); the full-row figure fell 0.780 → 0.143 over the same
+  0.654** over 60 epochs (**3.0 s**); the full-row figure fell 0.780 → 0.143 over the same
   run. Early stopping watches the hidden-cell curve, because the full-row number is
   dominated by copying the visible features. The 60th epoch was still the best, so the
   objective did not fully converge; that is a limitation, not a hidden detail.
@@ -355,7 +355,7 @@ the claim can be re-derived without retraining.
 ## Reproducibility
 
 - **One command** rebuilds every table, figure and JSON: `python src/run_transfer.py`
-  (288.0 s in the recorded run on this laptop, including 290-ish fits, pretraining and the
+  (206.5 s in the recorded run on this laptop, including 290-ish fits, pretraining and the
 test look; the same script took 135 s on a quiet machine).
 - **Same seed twice** gives bit-identical parameters and probabilities; the test suite
   asserts it, and the audit asserts it on the real fold.

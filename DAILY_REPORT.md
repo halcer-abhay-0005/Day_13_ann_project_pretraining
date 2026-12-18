@@ -47,7 +47,7 @@ a model card and provenance chain need to contain before a model can leave a not
 - `src/experiment.py` — eight arms, three folds, three seeds, data-efficiency and
   compute-efficiency curves, three-fold small-data check, domain-shift report, paired
   bootstrap.
-- `src/run_transfer.py` — one command; 288.0 s in the recorded run (135 s on a quiet machine); writes all tables, figures, checkpoints and
+- `src/run_transfer.py` — one command; 206.5 s in the recorded run (135 s on a quiet machine); writes all tables, figures, checkpoints and
   `results/results.json`.
 - `src/viz.py` — seven figures; `tests/test_transfer.py` — 38 tests.
 - Documentation: README technical report, pre-registered experiment plan with deviations,

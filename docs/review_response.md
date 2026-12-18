@@ -78,7 +78,7 @@ unchanged, as are all other arms.
 ## Evidence
 
 - `evidence/test_output.txt` — 38 passed.
-- `evidence/run_output.txt` — exit 0, audit 10/10, 288.0 s, all five JSON result files
+- `evidence/run_output.txt` — exit 0, audit 10/10, 206.5 s, all five JSON result files
   written by that run.
 - `results/results.json` — provenance, hashes, environment, configs and the rerun numbers.
 

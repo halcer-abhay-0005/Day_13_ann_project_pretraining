@@ -111,10 +111,10 @@ rate and class balance. In this repo `encoder_to_classifier` does exactly that: 
 **What I actually ran.**
 
 - Supervised on 27,000 source rows, validated on 3,000: source PR-AUC **0.7084**, 38
-  epochs, best epoch 30, 4,028 updates, about 3.7 s on this laptop.
+  epochs, best epoch 30, 4,028 updates, about 2.3 s on this laptop.
 - Masked reconstruction on the same 27,000 rows, no labels. The decoder reconstructs the
   **unmasked** row, and the number worth quoting is the error on the cells that were
-  hidden: **1.063 → 0.654** over 60 epochs, about 5.8 s. The full-row figure fell 0.780 →
+  hidden: **1.063 → 0.654** over 60 epochs, about 3.0 s. The full-row figure fell 0.780 →
   0.143 over the same run, but that is mostly the decoder copying the visible features —
   which is exactly the mistake the first version of this code made. The 60th epoch was
   still the best, so the objective had not fully converged; that is recorded as a
